@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserTier {
+  FREE
+  PREMIUM
+}
+
+enum TransactionStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model User {
+  id              String          @id @default(uuid())
+  email           String          @unique
+  username        String          @unique
+  password        String
+  tier            UserTier        @default(FREE)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  
+  blogs           Blog[]
+  comments        Comment[]
+  transactions    Transaction[]
+}
+
+model Blog {
+  id          String    @id @default(uuid())
+  title       String
+  content     String
+  isPremium   Boolean   @default(false)
+  preview     String?   // Short preview for non-premium users
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  authorId    String
+  author      User      @relation(fields: [authorId], references: [id])
+  comments    Comment[]
+  
+  @@index([authorId])
+  @@index([isPremium])
+}
+
+model Comment {
+  id          String    @id @default(uuid())
+  content     String
+  isPremium   Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  blogId      String
+  blog        Blog      @relation(fields: [blogId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      User      @relation(fields: [authorId], references: [id])
+  
+  @@index([blogId])
+  @@index([authorId])
+  @@index([isPremium])
+}
+
+model Transaction {
+  id            String              @id @default(uuid())
+  amount        Float
+  currency      String              @default("usd")
+  status        TransactionStatus   @default(PENDING)
+  stripeId      String?             // Stripe payment intent ID
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  
+  userId        String
+  user          User                @relation(fields: [userId], references: [id])
+  
+  @@index([userId])
+  @@index([status])
+}
+
+model PremiumTier {
+  id            String    @id @default(uuid())
+  name          String    @unique
+  price         Float
+  currency      String    @default("usd")
+  durationDays  Int       // Duration in days
+  features      String[]  // Array of feature descriptions
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+}
